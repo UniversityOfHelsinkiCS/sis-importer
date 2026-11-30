@@ -396,28 +396,6 @@ router.post('/acceptors', async (req, res) => {
   return res.send(acceptors)
 })
 
-router.post('/acceptors/course-unit', async (req, res) => {
-  const data = req.body
-  if (!Array.isArray(data)) return res.status(400).send({ error: 'Input should be an array' })
-  const courseUnits = await models.CourseUnit.findAll({
-    where: { id: data },
-    raw: true
-  })
-  if (!courseUnits.length) return res.status(404).send('No course units found')
-
-  const acceptors = courseUnits.reduce((acc, { id, responsibilityInfos }) => {
-    acc[id] = responsibilityInfos
-      .filter(({ roleUrn }) => roleUrn === 'urn:code:module-responsibility-info-type:responsible-teacher')
-      .map(({ personId, text }) => ({
-        roleUrn: 'urn:code:attainment-acceptor-type:approved-by',
-        personId,
-        text
-      }))
-    return acc
-  }, {})
-  return res.send(acceptors)
-})
-
 router.post('/resolve_user', async (req, res) => {
   const { email, employeeId, uid } = req.body
   const filters = {}
