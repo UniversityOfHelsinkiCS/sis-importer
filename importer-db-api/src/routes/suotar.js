@@ -604,6 +604,10 @@ router.get('/:code/course-units', async (req, res) => {
   )
 })
 
+/**
+ * @deprecated Use POST /course-units, which returns the same and more. Kept until the Suotar
+ * releases still calling this are gone.
+ */
 router.post('/course-unit-ids', async (req, res) => {
   const code = req.body
   if (!Array.isArray(code)) return res.status(400).send({ error: 'Input should be an array' })
@@ -612,6 +616,19 @@ router.post('/course-unit-ids', async (req, res) => {
       code
     },
     attributes: ['id', 'name', 'validityPeriod', 'code'],
+    raw: true
+  })
+  return res.send(_.groupBy(units, 'code'))
+})
+
+// Every version of the course units with these codes, with what Suotar needs to create a course
+// for one and to register attainments on it
+router.post('/course-units', async (req, res) => {
+  const codes = req.body
+  if (!Array.isArray(codes)) return res.status(400).send({ error: 'Input should be an array' })
+  const units = await models.CourseUnit.findAll({
+    where: { code: codes },
+    attributes: ['id', 'code', 'name', 'validityPeriod', 'credits', 'gradeScaleId', 'possibleAttainmentLanguages'],
     raw: true
   })
   return res.send(_.groupBy(units, 'code'))

@@ -222,3 +222,21 @@ test('gets responsible teachers correctly by course code', async () => {
     expect(resp.body[person].roles.length).toBeGreaterThan(0)
   }
 })
+
+test('gets every version of course units by code, with what a course needs', async () => {
+  const resp = await supertest(app).post('/suotar/course-units').query(auth).send(['MAT21019', 'not-a-course'])
+  expect(resp.status).toBe(200)
+  expect(Object.keys(resp.body)).toEqual(['MAT21019'])
+
+  for (const unit of resp.body.MAT21019) {
+    expect(unit.code).toBe('MAT21019')
+    for (const key of ['id', 'name', 'validityPeriod', 'credits', 'gradeScaleId', 'possibleAttainmentLanguages']) {
+      expect(unit).toHaveProperty(key)
+    }
+  }
+})
+
+test('refuses course units for anything but a list of codes', async () => {
+  const resp = await supertest(app).post('/suotar/course-units').query(auth).send({ code: 'MAT21019' })
+  expect(resp.status).toBe(400)
+})
