@@ -621,17 +621,64 @@ router.post('/course-unit-ids', async (req, res) => {
   return res.send(_.groupBy(units, 'code'))
 })
 
+// The newest version of these organisations and of every one above them, by id
+const organisationsWithParents = async ids => {
+  const byId = {}
+  const asked = new Set()
+  let next = _.uniq(ids)
+  while (next.length) {
+    next.forEach(id => asked.add(id))
+    const versions = await models.Organisation.findAll({
+      where: { id: next },
+      attributes: ['id', 'parentId', 'code', 'modificationOrdinal'],
+      raw: true
+    })
+    for (const [id, own] of Object.entries(_.groupBy(versions, 'id'))) {
+      byId[id] = _.maxBy(own, ({ modificationOrdinal }) => Number(modificationOrdinal))
+    }
+    next = _.uniq(Object.values(byId).map(({ parentId }) => parentId)).filter(id => id && !asked.has(id))
+  }
+  return byId
+}
+
+// Codes of the organisation and its parents, up to the root; stops on a missing parent or a cycle
+const codesToRoot = (organisationsById, id) => {
+  const codes = []
+  const seen = new Set()
+  for (let org = organisationsById[id]; org && !seen.has(org.id); org = organisationsById[org.parentId]) {
+    seen.add(org.id)
+    if (org.code) codes.push(org.code)
+  }
+  return codes
+}
+
 // Every version of the course units with these codes, with what Suotar needs to create a course
-// for one and to register attainments on it
+// for one and to register attainments on it. organisationCodes has the course unit's organisations
+// and all above them: a study right is granted by a faculty, which they can sit under.
 router.post('/course-units', async (req, res) => {
   const codes = req.body
   if (!Array.isArray(codes)) return res.status(400).send({ error: 'Input should be an array' })
   const units = await models.CourseUnit.findAll({
     where: { code: codes },
-    attributes: ['id', 'code', 'name', 'validityPeriod', 'credits', 'gradeScaleId', 'possibleAttainmentLanguages'],
+    attributes: [
+      'id',
+      'code',
+      'name',
+      'validityPeriod',
+      'credits',
+      'gradeScaleId',
+      'possibleAttainmentLanguages',
+      'organisations'
+    ],
     raw: true
   })
-  return res.send(_.groupBy(units, 'code'))
+  const organisationIdsOf = ({ organisations }) => (organisations || []).map(({ organisationId }) => organisationId)
+  const organisationsById = await organisationsWithParents(units.flatMap(organisationIdsOf))
+  const withOrganisationCodes = ({ organisations, ...unit }) => ({
+    ...unit,
+    organisationCodes: _.uniq(organisationIdsOf({ organisations }).flatMap(id => codesToRoot(organisationsById, id)))
+  })
+  return res.send(_.groupBy(units.map(withOrganisationCodes), 'code'))
 })
 
 router.get('/course-unit-enrolments/:code/', async (req, res) => {

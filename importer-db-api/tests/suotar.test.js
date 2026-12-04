@@ -236,6 +236,14 @@ test('gets every version of course units by code, with what a course needs', asy
   }
 })
 
+test('gives each course unit the codes of its organisations up to the faculty', async () => {
+  const resp = await supertest(app).post('/suotar/course-units').query(auth).send(['MAT21019'])
+
+  for (const unit of resp.body.MAT21019) {
+    expect(unit.organisationCodes).toContain('H50')
+  }
+})
+
 test('refuses course units for anything but a list of codes', async () => {
   const resp = await supertest(app).post('/suotar/course-units').query(auth).send({ code: 'MAT21019' })
   expect(resp.status).toBe(400)
