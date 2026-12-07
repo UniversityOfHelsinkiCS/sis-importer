@@ -78,6 +78,9 @@ Module.init(
     degreeProgramTypeUrn: {
       type: STRING
     },
+    documentState: {
+      type: STRING
+    },
     createdAt: {
       type: DATE
     },

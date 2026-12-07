@@ -26,7 +26,8 @@ const parseModule = mod => {
     type: mod.type,
     rule: mod.rule,
     degreeTitleUrns: mod.degreeTitleUrns,
-    degreeProgramTypeUrn: mod.type === 'DegreeProgramme' ? mod.degreeProgramTypeUrn : null
+    degreeProgramTypeUrn: mod.type === 'DegreeProgramme' ? mod.degreeProgramTypeUrn : null,
+    documentState: mod.documentState
   }
 }
 
