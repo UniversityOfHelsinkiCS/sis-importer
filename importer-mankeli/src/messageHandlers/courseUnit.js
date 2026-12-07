@@ -19,7 +19,8 @@ const parseCourse = courseUnit => {
     studyFields: courseUnit.studyFields,
     substitutions: courseUnit.substitutions,
     completionMethods: courseUnit.completionMethods,
-    responsibilityInfos: courseUnit.responsibilityInfos
+    responsibilityInfos: courseUnit.responsibilityInfos,
+    documentState: courseUnit.documentState
   }
 }
 

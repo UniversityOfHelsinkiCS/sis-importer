@@ -57,6 +57,9 @@ CourseUnit.init(
     responsibilityInfos: {
       type: JSONB
     },
+    documentState: {
+      type: STRING
+    },
     createdAt: {
       type: DATE
     },
