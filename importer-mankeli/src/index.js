@@ -115,6 +115,9 @@ if (process.env.TEST_FAIL_RATE > 0) {
   })
 }
 
+// Drafts from these channels are stored (with document_state) instead of being deleted
+const CHANNELS_KEEPING_DRAFTS = new Set([KORI_EDUCATION_CHANNEL, KORI_COURSE_UNIT_CHANNEL, KORI_MODULE_CHANNEL])
+
 const splitEntitiesToActiveAndDeleted = (entities, channel) => {
   const active = []
   const deleted = []
@@ -125,7 +128,7 @@ const splitEntitiesToActiveAndDeleted = (entities, channel) => {
     if (entity.documentState === 'DELETED') return deleted.push(entity)
     // documentState must be DRAFT
 
-    if (channel === 'KORI_EDUCATION_CHANNEL') return active.push(entity)
+    if (CHANNELS_KEEPING_DRAFTS.has(channel)) return active.push(entity)
     return deleted.push(entity)
   })
   return {

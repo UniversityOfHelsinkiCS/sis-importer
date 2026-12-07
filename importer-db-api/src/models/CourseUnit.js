@@ -1,4 +1,4 @@
-const { Model, STRING, DATE, ARRAY, JSONB } = require('sequelize')
+const { Model, STRING, DATE, ARRAY, JSONB, Op } = require('sequelize')
 const { sequelize } = require('../config/db')
 
 class CourseUnit extends Model {}
@@ -57,6 +57,9 @@ CourseUnit.init(
     responsibilityInfos: {
       type: JSONB
     },
+    documentState: {
+      type: STRING
+    },
     createdAt: {
       type: DATE
     },
@@ -65,6 +68,11 @@ CourseUnit.init(
     }
   },
   {
+    defaultScope: {
+      where: {
+        [Op.or]: [{ documentState: null }, { documentState: 'ACTIVE' }]
+      }
+    },
     indexes: [
       {
         fields: ['group_id']

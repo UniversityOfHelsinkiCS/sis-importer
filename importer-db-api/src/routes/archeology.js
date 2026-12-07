@@ -249,7 +249,7 @@ router.get('/:studentNumber/missing', async (req, res) => {
       `SELECT * FROM attainments
             WHERE attainments.type = 'CourseUnitAttainment'
                 AND attainments.person_id = '${student.id}'
-                AND NOT EXISTS (SELECT 1 FROM course_units where course_units.id = attainments.course_unit_id)
+                AND NOT EXISTS (SELECT 1 FROM course_units where course_units.id = attainments.course_unit_id AND (course_units.document_state IS NULL OR course_units.document_state = 'ACTIVE'))
             `,
       { type: QueryTypes.SELECT }
     )
@@ -288,7 +288,7 @@ router.post('/missing', async (req, res) => {
       `SELECT * FROM attainments
             WHERE attainments.type = 'CourseUnitAttainment'
                 AND attainments.person_id IN (${listOfStudents})
-                AND NOT EXISTS (SELECT 1 FROM course_units where course_units.id = attainments.course_unit_id)
+                AND NOT EXISTS (SELECT 1 FROM course_units where course_units.id = attainments.course_unit_id AND (course_units.document_state IS NULL OR course_units.document_state = 'ACTIVE'))
             `,
       { type: QueryTypes.SELECT }
     )
@@ -314,6 +314,7 @@ router.get('/possibleCoursesWithPartAttainments', async (req, res) => {
     FROM (
         SELECT code, MAX(id) AS id_max
         FROM course_units
+        WHERE document_state IS NULL OR document_state = 'ACTIVE'
         GROUP BY code
     ) sub
     JOIN course_units c_units ON c_units.code = sub.code AND sub.id_max = c_units.id
@@ -352,6 +353,7 @@ router.get('/assessmentItemsFromCoursesWithPartAttainments', async (req, res) =>
     FROM (
         SELECT code, MAX(id) AS id_max
         FROM course_units
+        WHERE document_state IS NULL OR document_state = 'ACTIVE'
         GROUP BY code
     ) sub
     JOIN course_units c_units ON c_units.code = sub.code AND sub.id_max = c_units.id

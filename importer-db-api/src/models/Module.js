@@ -1,4 +1,4 @@
-const { Model, STRING, DATE, ARRAY, BOOLEAN, JSONB } = require('sequelize')
+const { Model, STRING, DATE, ARRAY, BOOLEAN, JSONB, Op } = require('sequelize')
 const { sequelize } = require('../config/db')
 const CourseUnit = require('./CourseUnit')
 
@@ -228,6 +228,9 @@ Module.init(
     degreeProgramTypeUrn: {
       type: STRING
     },
+    documentState: {
+      type: STRING
+    },
     createdAt: {
       type: DATE
     },
@@ -240,6 +243,11 @@ Module.init(
     sequelize,
     modelName: 'module',
     tableName: 'modules',
+    defaultScope: {
+      where: {
+        [Op.or]: [{ documentState: null }, { documentState: 'ACTIVE' }]
+      }
+    },
     indexes: [
       {
         fields: ['group_id']

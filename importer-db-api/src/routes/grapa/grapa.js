@@ -365,6 +365,7 @@ grapaRouter.get('/studytracks', async (req, res) => {
       JOIN "studyrights" s ON m."group_id" = s.accepted_selection_path->>'educationPhase2ChildGroupId'
       WHERE s.accepted_selection_path->>'educationPhase2GroupId' IN (:ids)
         AND m.validity_period->>'endDate' IS NULL
+        AND (m.document_state IS NULL OR m.document_state = 'ACTIVE')
         AND s.document_state = 'ACTIVE'
       ORDER BY lower(m.name->>'fi'), m.validity_period DESC
       LIMIT :limit OFFSET :offset
