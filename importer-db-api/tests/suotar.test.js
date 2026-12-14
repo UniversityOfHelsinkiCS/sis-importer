@@ -1,6 +1,7 @@
 const { auth, invalidAuth } = require('./api')
 const supertest = require('supertest')
 const app = require('../src/app')
+const models = require('../src/models')
 
 test.skip('unauthorized users can not use endpoints', async () => {
   let resp = await supertest(app).get('/suotar/attainments/MAT11001/010408252')
@@ -249,24 +250,34 @@ test('refuses course units for anything but a list of codes', async () => {
   expect(resp.status).toBe(400)
 })
 
-test('finds an employee by part of their name and username', async () => {
-  const { body: responsibles } = await supertest(app).get('/suotar/responsibles/MAT21019').query(auth)
-  const person = Object.values(responsibles)
-    .map(({ person }) => person)
-    .find(({ employeeNumber, eduPersonPrincipalName }) => employeeNumber && eduPersonPrincipalName)
-  const uid = person.eduPersonPrincipalName.split('@')[0]
+describe('person search', () => {
+  // The sample data has no employee with a username, so the test brings its own
+  const person = {
+    id: 'hy-hlo-suotar-person-search',
+    firstNames: 'Saara Maria',
+    lastName: 'Sijäinen',
+    eduPersonPrincipalName: 'sasijain@helsinki.fi',
+    employeeNumber: '9555555',
+    primaryEmail: 'saara.sijainen@helsinki.fi'
+  }
+  const search = text =>
+    supertest(app)
+      .get('/suotar/persons')
+      .query({ ...auth, search: text })
 
-  const resp = await supertest(app)
-    .get('/suotar/persons')
-    .query({ ...auth, search: `${person.lastName.slice(1)} ${uid.slice(0, 3)}` })
+  beforeAll(() => models.Person.create(person))
+  afterAll(() => models.Person.destroy({ where: { id: person.id } }))
 
-  expect(resp.status).toBe(200)
-  expect(resp.body.map(({ id }) => id)).toContain(person.id)
-})
+  test('finds an employee by parts of their names, username or email, reading ä as a', async () => {
+    for (const text of ['maria sijai', 'SASIJ', 'saara.sij', '9555555']) {
+      const resp = await search(text)
+      expect(resp.status).toBe(200)
+      expect(resp.body.map(({ id }) => id)).toContain(person.id)
+    }
+  })
 
-test('refuses a person search shorter than three characters', async () => {
-  const resp = await supertest(app)
-    .get('/suotar/persons')
-    .query({ ...auth, search: 'ab' })
-  expect(resp.status).toBe(400)
+  test('refuses a search shorter than three characters', async () => {
+    const resp = await search('ab')
+    expect(resp.status).toBe(400)
+  })
 })
