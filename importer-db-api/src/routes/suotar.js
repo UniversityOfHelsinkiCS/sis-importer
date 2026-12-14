@@ -1,7 +1,8 @@
 const router = require('express').Router()
 const axios = require('axios').default
-const { Op } = require('sequelize')
+const { Op, QueryTypes } = require('sequelize')
 const models = require('../models')
+const { sequelize } = require('../config/db')
 const fs = require('fs')
 const https = require('https')
 const _ = require('lodash')
@@ -432,6 +433,57 @@ router.post('/resolve_user', async (req, res) => {
   const codes = _.uniq(assessmentItems.map(a => a['courseUnit.code']))
 
   return res.send({ ...user, courses: codes })
+})
+
+const PERSON_SEARCH_MIN_LENGTH = 3
+const PERSON_SEARCH_MAX_LENGTH = 100
+const PERSON_SEARCH_LIMIT = 20
+
+// Å, ä and ö read as a and o, so a name can be typed without them
+const folded = sql => `translate(lower(${sql}), 'åäöéü', 'aaoeu')`
+
+const likeEscaped = text => text.replace(/[\\%_]/g, char => `\\${char}`)
+
+/**
+ * Employees with a username whose names, username or email contain every word of the search,
+ * or whose employee number is the search. Those with a word starting a name come first.
+ */
+router.get('/persons', async (req, res) => {
+  const { search } = req.query
+  const trimmed = typeof search === 'string' ? search.trim() : ''
+  if (trimmed.length < PERSON_SEARCH_MIN_LENGTH || trimmed.length > PERSON_SEARCH_MAX_LENGTH) {
+    return res
+      .status(400)
+      .send({ error: `Search with ${PERSON_SEARCH_MIN_LENGTH} to ${PERSON_SEARCH_MAX_LENGTH} characters` })
+  }
+
+  const words = trimmed.split(/\s+/).map(likeEscaped)
+  const replacements = { search: trimmed, limit: PERSON_SEARCH_LIMIT }
+  words.forEach((word, i) => {
+    replacements[`contains${i}`] = `%${word}%`
+    replacements[`starts${i}`] = `% ${word}%`
+  })
+  const containsAll = words.map((_word, i) => `searchable LIKE ${folded(`:contains${i}`)}`).join(' AND ')
+  const notStarting = words
+    .map((_word, i) => `CASE WHEN ' ' || searchable LIKE ${folded(`:starts${i}`)} THEN 0 ELSE 1 END`)
+    .join(' + ')
+
+  const persons = await sequelize.query(
+    `SELECT id, first_names AS "firstNames", last_name AS "lastName", call_name AS "callName",
+      edu_person_principal_name AS "eduPersonPrincipalName", employee_number AS "employeeNumber",
+      primary_email AS "primaryEmail"
+    FROM (
+      SELECT *, ${folded("concat_ws(' ', first_names, last_name, call_name, edu_person_principal_name, primary_email)")} AS searchable
+      FROM persons
+      WHERE employee_number IS NOT NULL AND edu_person_principal_name IS NOT NULL AND dead IS NOT TRUE
+    ) employees
+    WHERE employee_number = :search OR (${containsAll})
+    ORDER BY ${notStarting}, last_name, first_names
+    LIMIT :limit`,
+    { replacements, type: QueryTypes.SELECT }
+  )
+
+  return res.send(persons)
 })
 
 router.get('/responsibles/:courseCode', async (req, res) => {

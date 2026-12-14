@@ -248,3 +248,25 @@ test('refuses course units for anything but a list of codes', async () => {
   const resp = await supertest(app).post('/suotar/course-units').query(auth).send({ code: 'MAT21019' })
   expect(resp.status).toBe(400)
 })
+
+test('finds an employee by part of their name and username', async () => {
+  const { body: responsibles } = await supertest(app).get('/suotar/responsibles/MAT21019').query(auth)
+  const person = Object.values(responsibles)
+    .map(({ person }) => person)
+    .find(({ employeeNumber, eduPersonPrincipalName }) => employeeNumber && eduPersonPrincipalName)
+  const uid = person.eduPersonPrincipalName.split('@')[0]
+
+  const resp = await supertest(app)
+    .get('/suotar/persons')
+    .query({ ...auth, search: `${person.lastName.slice(1)} ${uid.slice(0, 3)}` })
+
+  expect(resp.status).toBe(200)
+  expect(resp.body.map(({ id }) => id)).toContain(person.id)
+})
+
+test('refuses a person search shorter than three characters', async () => {
+  const resp = await supertest(app)
+    .get('/suotar/persons')
+    .query({ ...auth, search: 'ab' })
+  expect(resp.status).toBe(400)
+})
